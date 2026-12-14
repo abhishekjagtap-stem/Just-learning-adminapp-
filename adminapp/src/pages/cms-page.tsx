@@ -9,6 +9,7 @@ import {
   Trophy,
   Sparkles,
   FileText,
+  CircleHelp,
 } from "lucide-react"
 import { Header } from "@/components/dashboard/header"
 import { Sidebar } from "@/components/dashboard/sidebar"
@@ -20,6 +21,7 @@ import { ManageStateDataView } from "@/components/cms/manage-state-data-view"
 import { OfficialFeedPostView } from "@/components/cms/official-feed-post-view"
 import { ArenaEventsView } from "@/components/cms/arena-events-view"
 import { SuperHeroStoriesView } from "@/components/cms/super-hero-stories-view"
+import { QOTDView } from "@/components/cms/qotd-view"
 import { navigateTo } from "@/lib/navigation"
 
 export type CMSArticle = {
@@ -33,13 +35,14 @@ export type CMSArticle = {
   views?: number
 }
 
-type CMSTab = "all" | "reviews" | "published" | "calendar" | "states" | "feed_post" | "events" | "superheroes"
+type CMSTab = "all" | "reviews" | "published" | "calendar" | "states" | "feed_post" | "events" | "superheroes" | "qotd"
 
 export function CMSPage() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const getTabFromPath = (path: string): CMSTab => {
+    if (path.startsWith("/cms/qotd")) return "qotd"
     if (path.startsWith("/cms/superhero")) return "superheroes"
     if (path.startsWith("/cms/events") || path.startsWith("/cms/arena")) return "events"
     if (path.startsWith("/cms/feed-post") || path.startsWith("/cms/post")) return "feed_post"
@@ -68,7 +71,8 @@ export function CMSPage() {
 
   const handleTabChange = (tab: CMSTab) => {
     setActiveTab(tab)
-    if (tab === "superheroes") navigateTo("/cms/superheroes")
+    if (tab === "qotd") navigateTo("/cms/qotd")
+    else if (tab === "superheroes") navigateTo("/cms/superheroes")
     else if (tab === "events") navigateTo("/cms/events")
     else if (tab === "feed_post") navigateTo("/cms/feed-post")
     else if (tab === "states") navigateTo("/cms/states")
@@ -223,6 +227,8 @@ export function CMSPage() {
               ? "Post on Feed — Official Just Learning Brand"
               : activeTab === "events"
               ? "Arena Events & Championships"
+              : activeTab === "qotd"
+              ? "Question of the Day (QOTD)"
               : "Content management"
           }
           onMenuClick={() => setMobileOpen(true)}
@@ -230,7 +236,7 @@ export function CMSPage() {
         <main className="flex-1 p-4 sm:p-7">
           <div className="mx-auto max-w-7xl">
             {/* Top Bar Header & Stat Cards (only for article management tabs) */}
-            {activeTab !== "calendar" && activeTab !== "states" && activeTab !== "feed_post" && activeTab !== "events" && activeTab !== "superheroes" && (
+            {activeTab !== "calendar" && activeTab !== "states" && activeTab !== "feed_post" && activeTab !== "events" && activeTab !== "superheroes" && activeTab !== "qotd" && (
               <>
                 <div className="mb-6 flex items-start justify-between gap-4">
                   <div>
@@ -385,9 +391,18 @@ export function CMSPage() {
                   <Share2 className="size-3.5" />
                   Post on Feed
                 </Button>
+                <Button
+                  variant={activeTab === "qotd" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleTabChange("qotd")}
+                  className="gap-1.5"
+                >
+                  <CircleHelp className="size-3.5" />
+                  QOTD
+                </Button>
               </div>
 
-              {activeTab !== "calendar" && activeTab !== "states" && activeTab !== "feed_post" && activeTab !== "events" && activeTab !== "superheroes" && (
+              {activeTab !== "calendar" && activeTab !== "states" && activeTab !== "feed_post" && activeTab !== "events" && activeTab !== "superheroes" && activeTab !== "qotd" && (
                 <div className="flex items-center gap-3">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -417,7 +432,9 @@ export function CMSPage() {
               )}
             </div>
 
-            {activeTab === "superheroes" ? (
+            {activeTab === "qotd" ? (
+              <QOTDView />
+            ) : activeTab === "superheroes" ? (
               <SuperHeroStoriesView />
             ) : activeTab === "states" ? (
               <ManageStateDataView />

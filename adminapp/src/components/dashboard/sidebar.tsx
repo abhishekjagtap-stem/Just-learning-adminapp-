@@ -52,6 +52,7 @@ const cmsNavItems: NavItem[] = [
   { label: "Manage State Data", icon: Landmark, path: "/cms/states" },
   { label: "Calendar", icon: Calendar, path: "/cms/calendar" },
   { label: "Post on Feed", icon: Share2, path: "/cms/feed-post" },
+  { label: "QOTD", icon: CircleHelp, path: "/cms/qotd" },
 ]
 
 export function Sidebar({ collapsed, onToggle, mobile = false }: { collapsed: boolean; onToggle: () => void; mobile?: boolean }) {

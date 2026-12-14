@@ -1461,3 +1461,219 @@ export async function deleteSuperhero(
   })
 }
 
+// ============================================================================
+// Question of the Day (QOTD) — Admin Scheduling & Calendar
+// ============================================================================
+
+export type QOTDLevelCatalogItem = {
+  level: number
+  label: string
+}
+
+export type QOTDSlotStatus = "scheduled" | "live" | "past" | null
+
+export type QOTDCalendarLevelSlot = {
+  level: number
+  label: string
+  is_scheduled: boolean
+  schedule_id: number | null
+  scheduled_by: string | null
+  scheduled_by_type: "jl" | "teacher" | string | null
+  question_count: number
+  status?: QOTDSlotStatus
+  slot_status?: QOTDSlotStatus
+  is_live?: boolean
+  can_edit?: boolean
+  go_live_at?: string | null
+}
+
+export type QOTDCalendarDay = {
+  date: string // "YYYY-MM-DD"
+  status: "all_done" | "partial" | "empty"
+  is_all_done: boolean
+  is_past?: boolean
+  can_schedule?: boolean
+  can_teacher_schedule?: boolean
+  can_admin_schedule?: boolean
+  scheduled_count: number
+  total_levels: number
+  remaining_levels: QOTDLevelCatalogItem[]
+  levels: QOTDCalendarLevelSlot[]
+}
+
+export type QOTDCalendarResponse = {
+  today?: string
+  start_date: string
+  end_date: string
+  levels_catalog: QOTDLevelCatalogItem[]
+  days: QOTDCalendarDay[]
+}
+
+export type QOTDOptionPayload = {
+  option_text: string
+  is_correct: boolean
+  explanation?: string
+}
+
+export type QOTDQuestionPayload = {
+  question_text: string
+  image_url?: string | null
+  explanation?: string
+  options: QOTDOptionPayload[]
+}
+
+export type QOTDOptionItem = {
+  id: number
+  option_text: string
+  is_correct: boolean
+  explanation?: string | null
+}
+
+export type QOTDQuestionItem = {
+  id: number
+  order: number
+  tag?: string
+  question_text: string
+  image?: string | null
+  image_url?: string | null
+  image_display?: string | null
+  explanation?: string | null
+  options: QOTDOptionItem[]
+}
+
+export type QOTDScheduleDetail = {
+  id: number
+  scheduled_date: string
+  level: number
+  level_label: string
+  scheduled_by_type: "jl" | "teacher" | string
+  scheduled_by_display: string
+  status?: QOTDSlotStatus
+  slot_status?: QOTDSlotStatus
+  is_live?: boolean
+  can_edit?: boolean
+  go_live_at?: string | null
+  questions: QOTDQuestionItem[]
+  created_at: string
+  updated_at: string
+}
+
+export type QOTDScheduleSubmitPayload = {
+  scheduled_date: string
+  level: number
+  questions: QOTDQuestionPayload[]
+  images?: (File | null)[]
+}
+
+function parseQOTDError(data: unknown, fallback: string): string {
+  if (typeof data === "object" && data !== null) {
+    if ("detail" in data && typeof (data as { detail: unknown }).detail === "string") {
+      return (data as { detail: string }).detail
+    }
+    if ("message" in data && typeof (data as { message: unknown }).message === "string") {
+      return (data as { message: string }).message
+    }
+    const errorMessages: string[] = []
+    for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+      if (Array.isArray(v)) {
+        errorMessages.push(`${k}: ${v.map((item) => (typeof item === "string" ? item : JSON.stringify(item))).join(", ")}`)
+      } else if (typeof v === "string") {
+        errorMessages.push(`${k}: ${v}`)
+      }
+    }
+    if (errorMessages.length > 0) {
+      return errorMessages.join(" | ")
+    }
+  }
+  return fallback
+}
+
+export function getQOTDCalendar(): Promise<QOTDCalendarResponse> {
+  return request<QOTDCalendarResponse>("api/qotd/calendar/", {
+    method: "GET",
+    authenticated: true,
+  })
+}
+
+export function getQOTDScheduleDetail(scheduleId: number): Promise<QOTDScheduleDetail> {
+  return request<QOTDScheduleDetail>(`api/qotd/schedule/${scheduleId}/`, {
+    method: "GET",
+    authenticated: true,
+  })
+}
+
+async function submitQOTDScheduleRequest(
+  path: string,
+  method: "POST" | "PUT" | "PATCH",
+  payload: QOTDScheduleSubmitPayload
+): Promise<QOTDScheduleDetail> {
+  const hasFiles = Boolean(payload.images?.some((file) => file instanceof File))
+
+  if (!hasFiles) {
+    return request<QOTDScheduleDetail>(path, {
+      method,
+      body: {
+        scheduled_date: payload.scheduled_date,
+        level: payload.level,
+        questions: payload.questions,
+      },
+      authenticated: true,
+    })
+  }
+
+  const token = getAdminToken()
+  const formData = new FormData()
+  formData.append("scheduled_date", payload.scheduled_date)
+  formData.append("level", String(payload.level))
+  formData.append("questions", JSON.stringify(payload.questions))
+
+  payload.images?.forEach((file, index) => {
+    if (file instanceof File) {
+      formData.append(`image_${index}`, file)
+    }
+  })
+
+  const headers: Record<string, string> = {}
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const res = await fetch(endpoint(path), {
+    method,
+    headers,
+    body: formData,
+  })
+
+  const data: unknown = await res.json().catch(() => null)
+  if (!res.ok) {
+    throw new Error(parseQOTDError(data, "Failed to save QOTD schedule."))
+  }
+
+  return data as QOTDScheduleDetail
+}
+
+export function createQOTDSchedule(payload: QOTDScheduleSubmitPayload): Promise<QOTDScheduleDetail> {
+  return submitQOTDScheduleRequest("api/qotd/schedule/", "POST", payload)
+}
+
+export function updateQOTDSchedule(
+  scheduleId: number,
+  payload: QOTDScheduleSubmitPayload
+): Promise<QOTDScheduleDetail> {
+  return submitQOTDScheduleRequest(`api/qotd/schedule/${scheduleId}/`, "PUT", payload)
+}
+
+export async function deleteQOTDSchedule(scheduleId: number): Promise<void> {
+  const token = getAdminToken()
+  const headers: Record<string, string> = {}
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const res = await fetch(endpoint(`api/qotd/schedule/${scheduleId}/`), {
+    method: "DELETE",
+    headers,
+  })
+
+  if (!res.ok) {
+    const data: unknown = await res.json().catch(() => null)
+    throw new Error(parseQOTDError(data, "Failed to delete QOTD schedule."))
+  }
+}
+
